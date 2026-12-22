@@ -36,7 +36,7 @@ namespace ASMP.ViewModel
         private readonly List<string> _allVersions = [];
 
         private bool _isConnected = false;
-        private const string _nasDnsRoot = @"\\actionstar_nas\swtool";
+        private const string _nasDnsRoot = @"\\nas26\swtool";
         private const string _nasIpRoot = @"\\192.168.14.26\swtool";
         private string _nasRootPath = Directory.GetCurrentDirectory();
 

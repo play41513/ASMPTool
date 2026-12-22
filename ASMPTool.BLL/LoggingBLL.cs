@@ -42,7 +42,13 @@ namespace ASMPTool.BLL
                 // 判斷 jsonLogString 是否包含 "FAIL" 或 "ERROR"
                 finalResult = (jsonLogString.Contains("\"Result\": \"FAIL\"") || jsonLogString.Contains("\"Result\": \"ERROR\"")) ? "FAIL" : "PASS";
             }
-            string fileName = $"{date}_[{testResult.ScanBarcodeNumber}][Result_{finalResult}].csv";
+            string safeBarcodeForFileName = testResult.ScanBarcodeNumber;
+            foreach (char c in Path.GetInvalidFileNameChars())
+            {
+                safeBarcodeForFileName = safeBarcodeForFileName.Replace(c, '_');
+            }
+            string fileName = $"{date}_[{safeBarcodeForFileName}][Result_{finalResult}].csv";
+
             string localCsvPath = Path.Combine(localLogFolder, fileName);
             string pendingCsvPath = Path.Combine(pendingLogFolder, fileName);
 

@@ -85,7 +85,7 @@ namespace ASMPTool.DAL
 
 
         // 預設路徑
-        private const string DEFAULT_LOG_PATH = @"\\actionstar_nas\swtool\logs";
+        private const string DEFAULT_LOG_PATH = @"\\nas26\swtool\logs";
 
         /// <summary>
         /// 檢查並建立與指定路徑的連線，包含 DNS 和 IP 備援機制。
@@ -95,6 +95,10 @@ namespace ASMPTool.DAL
         {
             // 優先嘗試 DNS 名稱
             if (TryConnect(dnsPath, "", ""))
+            {
+                return true;
+            }
+            if (TryConnect(DEFAULT_LOG_PATH, "user1234", "user1234"))
             {
                 return true;
             }
@@ -138,7 +142,7 @@ namespace ASMPTool.DAL
         /// <summary>
         /// 檢查並建立LOG的連線
         /// </summary>
-        /// <param name="logPath">log路徑  預設為\\actionstar_nas\swtool\log</param>
+        /// <param name="logPath">log路徑  預設為\\nas26\swtool\logs</param>
         /// <returns>連接是否成功</returns>
         public static bool CheckLogPathConnection(string logPath = DEFAULT_LOG_PATH)
         {

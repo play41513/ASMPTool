@@ -147,7 +147,7 @@ namespace ASMPTool
         {
             try
             {
-                string baseLogPath = @"\\actionstar_nas\swtool\logs";
+                string baseLogPath = @"\\nas26\swtool\logs";
                 string nasIpPath = @"\\192.168.14.26\swtool\logs";
 
                 // ¿À¨d≥sΩu
