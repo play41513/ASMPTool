@@ -32,6 +32,7 @@ namespace ASMP.ViewModel
         private readonly INIFileModel _originalTestPlan;
         private INIFileModel _testPlan;
         private readonly ErrorCodeBLL _errorCodeBLL;
+        private readonly BarcodeFormatBLL _barcodeFormatBLL;
         private readonly IntPtr _ownerHandle;
 
         // --- UI 狀態的私有儲存 ---
@@ -76,6 +77,11 @@ namespace ASMP.ViewModel
         public bool IsScanBarcodeVisible { get => _isScanBarcodeVisible; private set => SetProperty(ref _isScanBarcodeVisible, value); }
         public string LoopStatus { get => _loopStatus; private set => SetProperty(ref _loopStatus, value); }
 
+        public bool ValidateBarcode(string? barcode) => _barcodeFormatBLL.IsValid(barcode);
+        public string AcceptedBarcodeFormatsDisplay => _barcodeFormatBLL.HasFormatRestriction
+            ? string.Join(" / ", _barcodeFormatBLL.AcceptedFormats)
+            : "無限制";
+
         // DataGridView 的資料來源。使用 BindingList<T>實現雙向資料繫結。
         public BindingList<TestStepViewModel> TestSteps { get; } = [];
 
@@ -106,6 +112,7 @@ namespace ASMP.ViewModel
             _ownerHandle = ownerHandle;
             _loginInfo = loginInfo;
             _errorCodeBLL = new ErrorCodeBLL();
+            _barcodeFormatBLL = new BarcodeFormatBLL(_loginInfo.ProductModel, _loginInfo.WorkStation);
             _uiSyncContext = SynchronizationContext.Current ?? new SynchronizationContext();
 
             // 載入測試項目
@@ -346,11 +353,47 @@ namespace ASMP.ViewModel
                         await Task.Delay(500);
                     }
                 }
-                _uiSyncContext.Post(_ =>
+                _uiSyncContext.Send(_ =>
                 {
                     OverallResult = overallSuccess ? "PASS" : "FAIL";
                     OverallResultColor = overallSuccess ? Color.Green : Color.Red;
                 }, null);
+
+                // 先顯示總結果後，在彈出下一個輸入框前執行離線設備清理
+                await Task.Run(RunDeviceCleanup);
+            }
+        }
+
+        private static void RunDeviceCleanup()
+        {
+            try
+            {
+                string toolDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Tool", "DeviceCleanupCmd");
+                string exePath = Path.Combine(toolDir, "DeviceCleanupCmd.exe");
+
+                if (!File.Exists(exePath))
+                {
+                    Console.WriteLine($"[系統] 找不到清理工具：{exePath}");
+                    return;
+                }
+
+                ProcessStartInfo psi = new()
+                {
+                    FileName = exePath,
+                    Arguments = "* -s",
+                    UseShellExecute = false,
+                    CreateNoWindow = true, // 產線執行時不彈出黑視窗
+                    Verb = "runas"        // 確保管理員權限
+                };
+
+                using Process? process = Process.Start(psi);
+                // 設定 10 秒超時以防萬一
+                process?.WaitForExit(10000);
+                Console.WriteLine("[系統] 離線設備紀錄清理完成 (已過濾 0BDA/17E9)。");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[系統] 執行設備清理失敗: {ex.Message}");
             }
         }
 

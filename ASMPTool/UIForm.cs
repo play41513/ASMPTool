@@ -30,11 +30,11 @@ namespace ASMPTool
 
         private void SetupBindingsAndEvents()
         {
-            // --- ¸ê®ÆÃ´µ² (Data Bindings) ---
-            // ±N UI ±±¨î¶µªºÄİ©Ê»P ViewModel ªºÄİ©Ê¤@¤@¹ïÀ³¡C
-            // ·í ViewModel ªºÄİ©Ê§ïÅÜ®É¡AUI ·|¦Û°Ê§ó·s¡C
+            // --- è³‡æ–™ç¹«çµ (Data Bindings) ---
+            // å°‡ UI æ§åˆ¶é …çš„å±¬æ€§èˆ‡ ViewModel çš„å±¬æ€§ä¸€ä¸€å°æ‡‰ã€‚
+            // ç•¶ ViewModel çš„å±¬æ€§æ”¹è®Šæ™‚ï¼ŒUI æœƒè‡ªå‹•æ›´æ–°ã€‚
 
-            // ©³³¡¸ê°T¼ĞÅÒ
+            // åº•éƒ¨è³‡è¨Šæ¨™ç±¤
             lbWorkOrder.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.WorkOrder));
             lbEmployeeID.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.EmployeeID));
             lbProduct.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.ProductModel));
@@ -42,19 +42,19 @@ namespace ASMPTool
             lbVersion.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.Version));
             lbTime.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.CurrentTime));
 
-            // ´ú¸Õµ²ªG°Ï°ì
+            // æ¸¬è©¦çµæœå€åŸŸ
             lbResult.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.OverallResult));
             lbResult.DataBindings.Add("BackColor", _viewModel, nameof(UIFormViewModel.OverallResultColor));
             lbTotalTime.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.TotalTestTime));
             lbLoopStatus.DataBindings.Add("Text", _viewModel, nameof(UIFormViewModel.LoopStatus));
 
-            // DataGridView ªº¸ê®Æ¨Ó·½³]©w
-            // ±N DataGridView ªº DataSource «ü¦V ViewModel ¤¤ªº BindingList<TestStepViewModel>¡C
+            // DataGridView çš„è³‡æ–™ä¾†æºè¨­å®š
+            // å°‡ DataGridView çš„ DataSource æŒ‡å‘ ViewModel ä¸­çš„ BindingList<TestStepViewModel>ã€‚
             SetupDataGridViewColumns();
             dataGridView.DataSource = _viewModel.TestSteps;
 
-            // --- ¨Æ¥ó­q¾\ (Event Subscriptions) ---
-            // ­q¾\ ViewModel ªº¨Æ¥ó¡A¥H«K¦b ViewModel »İ­n®É¡A°õ¦æ View ¤~¯à°µªº¾Ş§@¡C
+            // --- äº‹ä»¶è¨‚é–± (Event Subscriptions) ---
+            // è¨‚é–± ViewModel çš„äº‹ä»¶ï¼Œä»¥ä¾¿åœ¨ ViewModel éœ€è¦æ™‚ï¼ŒåŸ·è¡Œ View æ‰èƒ½åšçš„æ“ä½œã€‚
             _viewModel.ScrollToRowRequested += OnScrollToRowRequested;
             _viewModel.ShowMessageRequested += OnShowMessageRequested;
             _viewModel.PropertyChanged += ViewModel_PropertyChanged;
@@ -63,7 +63,7 @@ namespace ASMPTool
 
             _viewModel.ConfirmRetryRequested += (message) =>
             {
-                var result = MessageBox.Show(this,message, "­«´ú½T»{", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                var result = MessageBox.Show(this,message, "é‡æ¸¬ç¢ºèª", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 return result == DialogResult.Yes;
             };
             AddDebugMenuOption();
@@ -72,19 +72,19 @@ namespace ASMPTool
         {
             try
             {
-                // 1. ¨ú±o¬Û¹ï¸ô®|¡GItemParameter\{ProductModel}\{WorkStation}
+                // 1. å–å¾—ç›¸å°è·¯å¾‘ï¼šItemParameter\{ProductModel}\{WorkStation}
                 string relativePath = Path.Combine(
                     "ItemParameter",
                     _viewModel.ProductModel,
                     _viewModel.WorkStation
                 );
 
-                // 2. Âà¬°§¹¾ã¸ô®|
+                // 2. è½‰ç‚ºå®Œæ•´è·¯å¾‘
                 string fullPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativePath);
 
-                Console.WriteLine($"[UI] ¹Á¸Õ¶}±Ò³]©w¸ê®Æ§¨: {fullPath}");
+                Console.WriteLine($"[UI] å˜—è©¦é–‹å•Ÿè¨­å®šè³‡æ–™å¤¾: {fullPath}");
 
-                // 3. ÀË¬d¸ê®Æ§¨¬O§_¦s¦b¡A­Y¤£¦s¦b«h¹Á¸Õ¦V¤W¶}±Ò¤@¼h©Î´£¥Ü
+                // 3. æª¢æŸ¥è³‡æ–™å¤¾æ˜¯å¦å­˜åœ¨ï¼Œè‹¥ä¸å­˜åœ¨å‰‡å˜—è©¦å‘ä¸Šé–‹å•Ÿä¸€å±¤æˆ–æç¤º
                 if (Directory.Exists(fullPath))
                 {
                     Process.Start(new ProcessStartInfo
@@ -96,20 +96,20 @@ namespace ASMPTool
                 }
                 else
                 {
-                    MessageBox.Show(this, $"§ä¤£¨ì³]©w¸ê®Æ§¨¡G\n{fullPath}", "¸ô®|¤£¦s¦b", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, $"æ‰¾ä¸åˆ°è¨­å®šè³‡æ–™å¤¾ï¼š\n{fullPath}", "è·¯å¾‘ä¸å­˜åœ¨", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[UI] ¶}±Ò¸ê®Æ§¨¥¢±Ñ: {ex.Message}");
-                MessageBox.Show(this, $"¶}±Ò¸ê®Æ§¨®Éµo¥Í¿ù»~: {ex.Message}", "¿ù»~", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Console.WriteLine($"[UI] é–‹å•Ÿè³‡æ–™å¤¾å¤±æ•—: {ex.Message}");
+                MessageBox.Show(this, $"é–‹å•Ÿè³‡æ–™å¤¾æ™‚ç™¼ç”ŸéŒ¯èª¤: {ex.Message}", "éŒ¯èª¤", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         private void openDriverFolderMenuItem_Click(object? sender, EventArgs e)
         {
             try
             {
-                // 1. ¨ú±o¬Û¹ï¸ô®|¡GItemParameter\{ProductModel}\Driver
+                // 1. å–å¾—ç›¸å°è·¯å¾‘ï¼šItemParameter\{ProductModel}\Driver
                 string relativePath = Path.Combine(
                     "ItemParameter",
                     _viewModel.ProductModel,
@@ -117,12 +117,12 @@ namespace ASMPTool
                     "Driver"
                 );
 
-                // 2. Âà¬°§¹¾ã¸ô®|
+                // 2. è½‰ç‚ºå®Œæ•´è·¯å¾‘
                 string fullPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, relativePath);
 
-                Console.WriteLine($"[UI] ¹Á¸Õ¶}±ÒÅX°Ê¦w¸Ë¸ê®Æ§¨: {fullPath}");
+                Console.WriteLine($"[UI] å˜—è©¦é–‹å•Ÿé©…å‹•å®‰è£è³‡æ–™å¤¾: {fullPath}");
 
-                // 3. ÀË¬d¸ê®Æ§¨¬O§_¦s¦b¡A­Y¤£¦s¦b«h´£¥Ü
+                // 3. æª¢æŸ¥è³‡æ–™å¤¾æ˜¯å¦å­˜åœ¨ï¼Œè‹¥ä¸å­˜åœ¨å‰‡æç¤º
                 if (Directory.Exists(fullPath))
                 {
                     Process.Start(new ProcessStartInfo
@@ -134,13 +134,13 @@ namespace ASMPTool
                 }
                 else
                 {
-                    MessageBox.Show(this, $"§ä¤£¨ìÅX°Ê¦w¸Ë¸ê®Æ§¨¡G\n{fullPath}", "¸ô®|¤£¦s¦b", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, $"æ‰¾ä¸åˆ°é©…å‹•å®‰è£è³‡æ–™å¤¾ï¼š\n{fullPath}", "è·¯å¾‘ä¸å­˜åœ¨", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[UI] ¶}±ÒÅX°Ê¦w¸Ë¸ê®Æ§¨¥¢±Ñ: {ex.Message}");
-                MessageBox.Show(this, $"¶}±Ò¸ê®Æ§¨®Éµo¥Í¿ù»~: {ex.Message}", "¿ù»~", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Console.WriteLine($"[UI] é–‹å•Ÿé©…å‹•å®‰è£è³‡æ–™å¤¾å¤±æ•—: {ex.Message}");
+                MessageBox.Show(this, $"é–‹å•Ÿè³‡æ–™å¤¾æ™‚ç™¼ç”ŸéŒ¯èª¤: {ex.Message}", "éŒ¯èª¤", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         private void CaptureAndSaveScreenshot()
@@ -150,19 +150,19 @@ namespace ASMPTool
                 string baseLogPath = @"\\nas26\swtool\logs";
                 string nasIpPath = @"\\192.168.14.26\swtool\logs";
 
-                // ÀË¬d³s½u
+                // æª¢æŸ¥é€£ç·š
                 bool connected = ASMPTool.DAL.NasConnectionDAL.CheckNasConnection(baseLogPath, nasIpPath);
 
-                // ³Ì²×¨Ï¥Îªº¸ê®Æ§¨¸ô®|
+                // æœ€çµ‚ä½¿ç”¨çš„è³‡æ–™å¤¾è·¯å¾‘
                 string finalPath = Path.Combine(baseLogPath, "ScreenShot");
 
-                // ¦pªG DNS ¤£³q¦ı IP ³q¡A«h¤Á´«¸ô®|
+                // å¦‚æœ DNS ä¸é€šä½† IP é€šï¼Œå‰‡åˆ‡æ›è·¯å¾‘
                 if (!Directory.Exists(baseLogPath) && Directory.Exists(nasIpPath))
                 {
                     finalPath = Path.Combine(nasIpPath, "ScreenShot");
                 }
 
-                // 2. «Ø¥ß¸ê®Æ§¨
+                // 2. å»ºç«‹è³‡æ–™å¤¾
                 if (!Directory.Exists(finalPath))
                 {
                     Directory.CreateDirectory(finalPath);
@@ -170,7 +170,7 @@ namespace ASMPTool
 
                 string timeStamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 string fileBaseName = $"{_viewModel.WorkOrder}_{_viewModel.ProductModel}_{timeStamp}";
-                // 3. °õ¦æºI¹Ï (Â^¨ú¾ã­Ó¥D¿Ã¹õ)
+                // 3. åŸ·è¡Œæˆªåœ– (æ“·å–æ•´å€‹ä¸»è¢å¹•)
 
                 Rectangle bounds = Screen.PrimaryScreen.Bounds;
                 using (Bitmap bitmap = new(bounds.Width, bounds.Height))
@@ -180,14 +180,14 @@ namespace ASMPTool
                         g.CopyFromScreen(Point.Empty, Point.Empty, bounds.Size);
                     }
 
-                    // 4. ©R¦WÀÉ®×¡G¤u³æ_¾÷«¬_®É¶¡.png
+                    // 4. å‘½åæª”æ¡ˆï¼šå·¥å–®_æ©Ÿå‹_æ™‚é–“.png
                     string imagePath = Path.Combine(finalPath, fileBaseName + ".png");
                     bitmap.Save(imagePath, System.Drawing.Imaging.ImageFormat.Png);
-                    Console.WriteLine($"[UI] ºI¹Ï¤wÀx¦s: {imagePath}");
-                    MessageBox.Show(this, $"ºI¹Ï¤wÀx¦s¦Ü¡G\n{imagePath}", "ºI¹Ï¦¨¥\", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    Console.WriteLine($"[UI] æˆªåœ–å·²å„²å­˜: {imagePath}");
+                    MessageBox.Show(this, $"æˆªåœ–å·²å„²å­˜è‡³ï¼š\n{imagePath}", "æˆªåœ–æˆåŠŸ", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
 
-                // ¨ú±o DebugConsole ¤º®e¨ÃÀx¦s¬°¦P¦W .log ÀÉ
+                // å–å¾— DebugConsole å…§å®¹ä¸¦å„²å­˜ç‚ºåŒå .log æª”
                 try
                 {
                     string debugContent = DebugConsoleForm.Instance.GetDisplayText();
@@ -195,18 +195,18 @@ namespace ASMPTool
                     {
                         string logPath = Path.Combine(finalPath, fileBaseName + ".log");
                         File.WriteAllText(logPath, debugContent, Encoding.UTF8);
-                        Console.WriteLine($"[UI] Debug Log ¤w¦P¨BÀx¦s: {logPath}");
+                        Console.WriteLine($"[UI] Debug Log å·²åŒæ­¥å„²å­˜: {logPath}");
                     }
                 }
                 catch (Exception logEx)
                 {
-                    Console.WriteLine($"[UI] Àx¦s Debug Log ¥¢±Ñ: {logEx.Message}");
+                    Console.WriteLine($"[UI] å„²å­˜ Debug Log å¤±æ•—: {logEx.Message}");
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[UI] ºI¹Ï¥¢±Ñ: {ex.Message}");
-                MessageBox.Show(this, $"ºI¹Ï¥¢±Ñ: {ex.Message}", "¿ù»~", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Console.WriteLine($"[UI] æˆªåœ–å¤±æ•—: {ex.Message}");
+                MessageBox.Show(this, $"æˆªåœ–å¤±æ•—: {ex.Message}", "éŒ¯èª¤", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         private void AddDebugMenuOption()
@@ -215,7 +215,7 @@ namespace ASMPTool
             {
                 contextMenuStrip1.Items.Add(new ToolStripSeparator());
 
-                var debugMenuItem = new ToolStripMenuItem("¶}±Ò°£¿ùµøµ¡ (Debug Console)");
+                var debugMenuItem = new ToolStripMenuItem("é–‹å•Ÿé™¤éŒ¯è¦–çª— (Debug Console)");
                 debugMenuItem.Click += (s, e) =>
                 {
                     DebugConsoleForm.Instance.Show();
@@ -225,18 +225,18 @@ namespace ASMPTool
                 contextMenuStrip1.Items.Add(debugMenuItem);
 
    
-                var screenshotMenuItem = new ToolStripMenuItem("°õ¦æ¿Ã¹õºI¹Ï (Screenshot)");
+                var screenshotMenuItem = new ToolStripMenuItem("åŸ·è¡Œè¢å¹•æˆªåœ– (Screenshot)");
                 screenshotMenuItem.Click += (s, e) => {
                     CaptureAndSaveScreenshot();
                 };
                 contextMenuStrip1.Items.Add(screenshotMenuItem);
 
 
-                var driverFolderMenuItem = new ToolStripMenuItem("¶}±ÒÅX°Ê¦w¸Ë¸ê®Æ§¨ (Driver Folder)");
+                var driverFolderMenuItem = new ToolStripMenuItem("é–‹å•Ÿé©…å‹•å®‰è£è³‡æ–™å¤¾ (Driver Folder)");
                 driverFolderMenuItem.Click += openDriverFolderMenuItem_Click;
                 contextMenuStrip1.Items.Add(driverFolderMenuItem);
 
-                var configFolderMenuItem = new ToolStripMenuItem("¶}±Ò¥»¦a³]©w¸ê®Æ§¨ (Config Folder)");
+                var configFolderMenuItem = new ToolStripMenuItem("é–‹å•Ÿæœ¬åœ°è¨­å®šè³‡æ–™å¤¾ (Config Folder)");
                 configFolderMenuItem.Click += openConfigFolderMenuItem_Click;
                 contextMenuStrip1.Items.Add(configFolderMenuItem);
 
@@ -271,18 +271,18 @@ namespace ASMPTool
                     {
                         plMessageBox.Top = this.Height / 2 - plMessageBox.Height / 2;
                         plMessageBox.Left = this.Width / 2 - plMessageBox.Width / 2;
+                        lbMessageBoxTitle.Text = "æƒæBarcode (Scan Barcode)";
+                        lbMessageBoxTitle.ForeColor = Color.White;
                         tBoxScanBarcode.Clear();
                         WindowHelper.ForceFocus(this.Handle);
                         tBoxScanBarcode.Focus();
                     }
                 }
-                else if (e.PropertyName == nameof(UIFormViewModel.OverallResult))
+                else if (e.PropertyName == nameof(UIFormViewModel.OverallResult) ||
+                         e.PropertyName == nameof(UIFormViewModel.OverallResultColor))
                 {
-                    string result = _viewModel.OverallResult;
-                    if (result == "PASS" || result == "FAIL")
-                    {
-                        RunDeviceCleanup();
-                    }
+                    // ç«‹å³åˆ·æ–°çµæœæ¨™ç±¤ï¼Œç¢ºä¿ç¸½çµæœèˆ‡é¡è‰²å…ˆé¡¯ç¤ºåœ¨ç•«é¢ä¸Šï¼ˆDeviceCleanupCmd æ”¹æ–¼ç¸½çµæœé¡¯ç¤ºå¾Œã€å½ˆå‡ºä¸‹ä¸€è¼¸å…¥æ¡†å‰åŸ·è¡Œï¼‰
+                    lbResult.Refresh();
                 }
             });
         }
@@ -301,38 +301,6 @@ namespace ASMPTool
                     }
                 }
             });
-        }
-        private static void RunDeviceCleanup()
-        {
-            try
-            {
-                string toolDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Tool", "DeviceCleanupCmd");
-                string exePath = Path.Combine(toolDir, "DeviceCleanupCmd.exe");
-
-                if (!File.Exists(exePath))
-                {
-                    Console.WriteLine($"[¨t²Î] §ä¤£¨ì²M²z¤u¨ã¡G{exePath}");
-                    return;
-                }
-
-                ProcessStartInfo psi = new()
-                {
-                    FileName = exePath,
-                    Arguments = "* -s",
-                    UseShellExecute = false,
-                    CreateNoWindow = true, // ²£½u°õ¦æ®É¤£¼u¥X¶Âµøµ¡
-                    Verb = "runas"        // ½T«OºŞ²z­ûÅv­­
-                };
-
-                using Process? process = Process.Start(psi);
-                // ³]©w 10 ¬í¶W®É¥H¨¾¸U¤@
-                process?.WaitForExit(10000);
-                Console.WriteLine("[¨t²Î] Â÷½u³]³Æ¬ö¿ı²M²z§¹¦¨ (¤w¹LÂo 0BDA/17E9)¡C");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[¨t²Î] °õ¦æ³]³Æ²M²z¥¢±Ñ: {ex.Message}");
-            }
         }
         private void OnShowMessageRequested(string message)
         {
@@ -360,9 +328,9 @@ namespace ASMPTool
                 {
                     textBox.Select(0, textBox.TextLength / 2);
                     textBox.SelectedText = "";
-                    textBox.AppendText("[¨t²Î] Log ¤w¦Û°Ê²M²z...\r\n");
+                    textBox.AppendText("[ç³»çµ±] Log å·²è‡ªå‹•æ¸…ç†...\r\n");
                 }
-                // ²£¥Í±a¦³¼ĞÃDªº®æ¦¡¤Æ¦r¦ê          
+                // ç”¢ç”Ÿå¸¶æœ‰æ¨™é¡Œçš„æ ¼å¼åŒ–å­—ä¸²          
                 string displayText = $"{logInfo.PassCount:D5} |" +
                                      $"{logInfo.Timestamp}| " +
                                      $"[Barcode :{logInfo.Barcode}] " +
@@ -378,7 +346,7 @@ namespace ASMPTool
                 textBox.SelectionLength = 0;
                 textBox.SelectionColor = logInfo.IsFail ? Color.Red : Color.Black;
                 textBox.AppendText(displayText);
-                textBox.SelectionColor = textBox.ForeColor; // ÁÙ­ì¹w³]ÃC¦â
+                textBox.SelectionColor = textBox.ForeColor; // é‚„åŸé è¨­é¡è‰²
             }
         }
 
@@ -387,31 +355,31 @@ namespace ASMPTool
         #region UI Event Handlers
         private void restartExplorerMenuItem_Click(object sender, EventArgs e)
         {
-            Console.WriteLine("[UI] ¨Ï¥ÎªÌ½Ğ¨D­«±ÒÀÉ®×Á`ºŞ...");
+            Console.WriteLine("[UI] ä½¿ç”¨è€…è«‹æ±‚é‡å•Ÿæª”æ¡ˆç¸½ç®¡...");
             try
             {
-                // ´M§ä©Ò¦³¦W¬° "explorer" ªº³B²zµ{§Ç
+                // å°‹æ‰¾æ‰€æœ‰åç‚º "explorer" çš„è™•ç†ç¨‹åº
                 Process[] explorerProcesses = Process.GetProcessesByName("explorer");
                 foreach (Process process in explorerProcesses)
                 {
-                    // ±j¨îµ²§ô³B²zµ{§Ç
+                    // å¼·åˆ¶çµæŸè™•ç†ç¨‹åº
                     process.Kill();
-                    Console.WriteLine($"[UI] ¤wµ²§ô explorer µ{§Ç ID: {process.Id}");
+                    Console.WriteLine($"[UI] å·²çµæŸ explorer ç¨‹åº ID: {process.Id}");
                 }
-                // Windows ·|¦Û°Ê°»´ú¨ì explorer.exe ³QÃö³¬¨Ã­«·s±Ò°Ê¥¦
-                MessageBox.Show(this, "Windows ÀÉ®×Á`ºŞ¤w¦¨¥\­«±Ò¡C", "¦¨¥\", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                // Windows æœƒè‡ªå‹•åµæ¸¬åˆ° explorer.exe è¢«é—œé–‰ä¸¦é‡æ–°å•Ÿå‹•å®ƒ
+                MessageBox.Show(this, "Windows æª”æ¡ˆç¸½ç®¡å·²æˆåŠŸé‡å•Ÿã€‚", "æˆåŠŸ", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[UI] ­«±ÒÀÉ®×Á`ºŞ¥¢±Ñ: {ex.Message}");
-                MessageBox.Show(this, $"­«±ÒÀÉ®×Á`ºŞ®Éµo¥Í¿ù»~: {ex.Message}", "¿ù»~", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Console.WriteLine($"[UI] é‡å•Ÿæª”æ¡ˆç¸½ç®¡å¤±æ•—: {ex.Message}");
+                MessageBox.Show(this, $"é‡å•Ÿæª”æ¡ˆç¸½ç®¡æ™‚ç™¼ç”ŸéŒ¯èª¤: {ex.Message}", "éŒ¯èª¤", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         private void openDiagramMenuItem_Click(object sender, EventArgs e)
         {
             try
             {
-                // ±q ViewModel ¨ú±o ProductModel ©M WorkStation ¨Ó²Õ¦X¸ô®|
+                // å¾ ViewModel å–å¾— ProductModel å’Œ WorkStation ä¾†çµ„åˆè·¯å¾‘
                 string relativePath = Path.Combine(
                     "ItemParameter",
                     _viewModel.ProductModel,
@@ -419,12 +387,12 @@ namespace ASMPTool
                     "EquipmentDiagram.jpg"
                 );
                 string fullPath = Path.Combine(Directory.GetCurrentDirectory(), relativePath);
-                Console.WriteLine($"[UI] ¹Á¸Õ¶}±Ò¥Ü·N¹Ï¸ô®|: {fullPath}");
+                Console.WriteLine($"[UI] å˜—è©¦é–‹å•Ÿç¤ºæ„åœ–è·¯å¾‘: {fullPath}");
 
                 if (File.Exists(fullPath))
                 {
-                    // ¨Ï¥Î Process.Start ¶}±ÒÀÉ®×¡A¨Ã³]©w UseShellExecute = true
-                    // ³o¼Ë·|¨Ï¥Î¨t²Î¹w³]ªº¹Ï¤ùÀËµø¾¹¶}±Ò
+                    // ä½¿ç”¨ Process.Start é–‹å•Ÿæª”æ¡ˆï¼Œä¸¦è¨­å®š UseShellExecute = true
+                    // é€™æ¨£æœƒä½¿ç”¨ç³»çµ±é è¨­çš„åœ–ç‰‡æª¢è¦–å™¨é–‹å•Ÿ
                     Process.Start(new ProcessStartInfo(fullPath)
                     {
                         UseShellExecute = true
@@ -432,14 +400,14 @@ namespace ASMPTool
                 }
                 else
                 {
-                    Console.WriteLine($"[UI] §ä¤£¨ì¥Ü·N¹ÏÀÉ®×");
-                    MessageBox.Show(this, $"§ä¤£¨ì¥Ü·N¹ÏÀÉ®×¡G\n{fullPath}", "ÀÉ®×¤£¦s¦b", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Console.WriteLine($"[UI] æ‰¾ä¸åˆ°ç¤ºæ„åœ–æª”æ¡ˆ");
+                    MessageBox.Show(this, $"æ‰¾ä¸åˆ°ç¤ºæ„åœ–æª”æ¡ˆï¼š\n{fullPath}", "æª”æ¡ˆä¸å­˜åœ¨", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[UI] ¶}±Ò¥Ü·N¹Ï®Éµo¥Í¿ù»~: {ex.Message}");
-                MessageBox.Show(this, $"¶}±ÒÀÉ®×®Éµo¥Í¿ù»~¡G\n{ex.Message}", "¿ù»~", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Console.WriteLine($"[UI] é–‹å•Ÿç¤ºæ„åœ–æ™‚ç™¼ç”ŸéŒ¯èª¤: {ex.Message}");
+                MessageBox.Show(this, $"é–‹å•Ÿæª”æ¡ˆæ™‚ç™¼ç”ŸéŒ¯èª¤ï¼š\n{ex.Message}", "éŒ¯èª¤", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         private void tBoxScanBarcode_KeyPress(object sender, KeyPressEventArgs e)
@@ -448,29 +416,45 @@ namespace ASMPTool
             {
                 e.Handled = true;
                 string inputText = tBoxScanBarcode.Text.Trim();
-                Console.WriteLine($"[UI] ¦¬¨ì±ø½X¿é¤J: {inputText}");
+                Console.WriteLine($"[UI] æ”¶åˆ°æ¢ç¢¼è¼¸å…¥: {inputText}");
                 if (inputText.Equals("MTT", StringComparison.OrdinalIgnoreCase))
                 {
-                    Console.WriteLine("[UI] °»´ú¨ì MTT «ü¥O¡A¶i¤J¤uµ{¼Ò¦¡");
+                    Console.WriteLine("[UI] åµæ¸¬åˆ° MTT æŒ‡ä»¤ï¼Œé€²å…¥å·¥ç¨‹æ¨¡å¼");
+                    lbMessageBoxTitle.Text = "æƒæBarcode (Scan Barcode)";
+                    lbMessageBoxTitle.ForeColor = Color.White;
                     _viewModel.EnterMttModeCommand.Execute(null);
                 }
                 else if (!string.IsNullOrWhiteSpace(inputText))
                 {
-                    // ¼g¤J Registry 
+                    if (!_viewModel.ValidateBarcode(inputText))
+                    {
+                        Console.WriteLine($"[UI] æ¢ç¢¼æ ¼å¼ä¸ç¬¦: {inputText} (å…è¨±æ ¼å¼: {_viewModel.AcceptedBarcodeFormatsDisplay})");
+                        lbMessageBoxTitle.Text = "æ¢ç¢¼æ ¼å¼ä¸ç¬¦ï¼Œè«‹é‡æ–°æƒæ (Invalid Format)";
+                        lbMessageBoxTitle.ForeColor = Color.Yellow;
+                        System.Media.SystemSounds.Beep.Play();
+                        tBoxScanBarcode.Focus();
+                        tBoxScanBarcode.SelectAll();
+                        return;
+                    }
+
+                    lbMessageBoxTitle.Text = "æƒæBarcode (Scan Barcode)";
+                    lbMessageBoxTitle.ForeColor = Color.White;
+
+                    // å¯«å…¥ Registry 
                     try
                     {
-                        // ¶}±Ò©Î«Ø¥ß¾÷½X HKEY_CURRENT_USER\Software\MessageBoxResult
+                        // é–‹å•Ÿæˆ–å»ºç«‹æ©Ÿç¢¼ HKEY_CURRENT_USER\Software\MessageBoxResult
                         using RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\MessageBoxResult");
                         if (key != null)
                         {
                             key.SetValue("Barcode", inputText, RegistryValueKind.String);
-                            Console.WriteLine($"[UI] ±ø½X¤w¼g¤J Registry: {inputText}");
+                            Console.WriteLine($"[UI] æ¢ç¢¼å·²å¯«å…¥ Registry: {inputText}");
                         }
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine($"¼g¤J Registry ¥¢±Ñ: {ex.Message}");
-                        Console.WriteLine($"[UI] Registry ¼g¤J¥¢±Ñ: {ex.Message}");
+                        Debug.WriteLine($"å¯«å…¥ Registry å¤±æ•—: {ex.Message}");
+                        Console.WriteLine($"[UI] Registry å¯«å…¥å¤±æ•—: {ex.Message}");
                     }
 
                     _viewModel.BarcodeEnteredCommand.Execute(inputText);
@@ -515,7 +499,7 @@ namespace ASMPTool
         private void SetupDataGridViewColumns()
         {
             dataGridView.AutoGenerateColumns = false;
-            // ÁôÂÃ³Ì¥ªÃäªº¦æ¼ĞÀY
+            // éš±è—æœ€å·¦é‚Šçš„è¡Œæ¨™é ­
             dataGridView.RowHeadersVisible = false;
             dataGridView.AllowUserToAddRows = false;
 
