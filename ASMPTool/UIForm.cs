@@ -429,7 +429,7 @@ namespace ASMPTool
                     if (!_viewModel.ValidateBarcode(inputText))
                     {
                         Console.WriteLine($"[UI] 條碼格式不符: {inputText} (允許格式: {_viewModel.AcceptedBarcodeFormatsDisplay})");
-                        lbMessageBoxTitle.Text = "條碼格式不符，請重新掃描 (Invalid Format)";
+                        lbMessageBoxTitle.Text = "格式錯誤 (Invalid Format)";
                         lbMessageBoxTitle.ForeColor = Color.Yellow;
                         System.Media.SystemSounds.Beep.Play();
                         tBoxScanBarcode.Focus();
