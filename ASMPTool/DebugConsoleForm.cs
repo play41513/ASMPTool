@@ -30,14 +30,25 @@ namespace ASMPTool
         private DebugConsoleForm()
         {
             InitializeComponent();
-            // 初始化時，將 Console 輸出重導到這個視窗
-            Console.SetOut(new TextBoxWriter());
+            // 初始化時，將 C# Console (stdout / stderr) 與 Native DLL 的 stdout / stderr 重導到這個視窗
+            var writer = new TextBoxWriter();
+            Console.SetOut(writer);
+            Console.SetError(writer);
+            NativeConsoleRedirector.Start(EnqueueRawLog);
 
             // --- 新增：設定定時更新 UI 的 Timer ---
             _uiUpdateTimer = new System.Windows.Forms.Timer();
             _uiUpdateTimer.Interval = 200; // 每 200ms 更新一次 UI，避免頻繁操作導致崩潰
             _uiUpdateTimer.Tick += ProcessLogQueue;
             _uiUpdateTimer.Start();
+        }
+
+        internal static void EnqueueRawLog(string message)
+        {
+            if (!string.IsNullOrEmpty(message))
+            {
+                _logQueue.Enqueue(message);
+            }
         }
 
         private void InitializeComponent()
@@ -136,8 +147,9 @@ namespace ASMPTool
             }
             else
             {
-                // 如果是程式真正要關閉，記得停止 Timer
+                // 如果是程式真正要關閉，記得停止 Timer 與 Native 管線重導
                 _uiUpdateTimer.Stop();
+                NativeConsoleRedirector.Stop();
             }
             base.OnFormClosing(e);
         }
