@@ -43,6 +43,7 @@
             saveFileDialog = new SaveFileDialog();
             btnExportCsv = new Button();
             btnImportCsv = new Button();
+            chkDocSimMode = new CheckBox();
             ((System.ComponentModel.ISupportInitialize)numLoopCount).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picSave).BeginInit();
             SuspendLayout();
@@ -172,12 +173,25 @@
             btnImportCsv.UseVisualStyleBackColor = true;
             btnImportCsv.Click += btnImportCsv_Click;
             // 
+            // chkDocSimMode
+            // 
+            chkDocSimMode.AutoSize = true;
+            chkDocSimMode.Font = new Font("Microsoft JhengHei UI", 13F);
+            chkDocSimMode.Location = new Point(3, 535);
+            chkDocSimMode.Name = "chkDocSimMode";
+            chkDocSimMode.Size = new Size(560, 32);
+            chkDocSimMode.TabIndex = 12;
+            chkDocSimMode.Text = "文件模擬模式 (收到 ERROR 等 F1 強制 PASS，僅執行一次)";
+            chkDocSimMode.UseVisualStyleBackColor = true;
+            chkDocSimMode.CheckedChanged += chkDocSimMode_CheckedChanged;
+            // 
             // frmMttSelection
             // 
             AutoScaleDimensions = new SizeF(9F, 19F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.HighlightText;
-            ClientSize = new Size(842, 532);
+            ClientSize = new Size(842, 578);
+            Controls.Add(chkDocSimMode);
             Controls.Add(btnImportCsv);
             Controls.Add(btnExportCsv);
             Controls.Add(picSave);
@@ -215,5 +229,6 @@
         private SaveFileDialog saveFileDialog;
         private Button btnExportCsv;
         private Button btnImportCsv;
+        private CheckBox chkDocSimMode;
     }
 }

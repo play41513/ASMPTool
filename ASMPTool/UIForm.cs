@@ -253,10 +253,20 @@ namespace ASMPTool
                 return new MttSettings
                 {
                     ModifiedTestPlan = mttForm.ModifiedTestPlan,
-                    LoopCount = mttForm.LoopCount
+                    LoopCount = mttForm.LoopCount,
+                    IsDocSimMode = mttForm.IsDocSimMode
                 };
             }
             return null;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.F1 && _viewModel.TryTriggerForcePassF1())
+            {
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)

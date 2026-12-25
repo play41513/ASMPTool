@@ -20,6 +20,7 @@ namespace ASMPTool
         private bool _isUpdatingFromCode = false;
         public List<bool> EnabledStates { get; private set; } = [];
         public int LoopCount { get; private set; } = 1;
+        public bool IsDocSimMode { get; private set; } = false;
         public frmMttSelection(List<Tuple<string, int>> testItemHeaders, INIFileModel currentTestPlan, LoginInfoModel loginInfo)
         {
             _testItemHeaders = testItemHeaders;
@@ -116,7 +117,8 @@ namespace ASMPTool
 
         private void btnConfirm_Click(object sender, EventArgs e)
         {
-            LoopCount = chkLoopTest.Checked ? (int)numLoopCount.Value : 1;
+            IsDocSimMode = chkDocSimMode.Checked;
+            LoopCount = (!IsDocSimMode && chkLoopTest.Checked) ? (int)numLoopCount.Value : 1;
             this.DialogResult = DialogResult.OK;
             this.Close();
         }
@@ -130,6 +132,21 @@ namespace ASMPTool
         private void chkLoopTest_CheckedChanged(object sender, EventArgs e)
         {
             numLoopCount.Enabled = chkLoopTest.Checked;
+        }
+
+        private void chkDocSimMode_CheckedChanged(object? sender, EventArgs e)
+        {
+            if (chkDocSimMode.Checked)
+            {
+                chkLoopTest.Checked = false;
+                chkLoopTest.Enabled = false;
+                numLoopCount.Enabled = false;
+            }
+            else
+            {
+                chkLoopTest.Enabled = true;
+                numLoopCount.Enabled = chkLoopTest.Checked;
+            }
         }
 
         private void checkedListBoxItems_SelectedIndexChanged(object? sender, EventArgs e)

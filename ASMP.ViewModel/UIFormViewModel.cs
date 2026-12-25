@@ -15,6 +15,7 @@ namespace ASMP.ViewModel
     {
         public INIFileModel ModifiedTestPlan { get; set; } = new INIFileModel();
         public int LoopCount { get; set; } = 1;
+        public bool IsDocSimMode { get; set; } = false;
     }
     // 用於控制流程跳轉的例外
     public class RetryException(int targetIndex) : Exception
@@ -43,6 +44,9 @@ namespace ASMP.ViewModel
         private string _currentTime = DateTime.Now.ToString("HH:mm:ss");
         private string _loopStatus = ""; 
         private int _loopCount = 1;
+        private bool _isDocSimMode = false;
+        private readonly object _f1WaitLock = new();
+        private readonly Queue<TaskCompletionSource<bool>> _f1WaitQueue = new();
         private bool _nasWarningShown = false;
         private int _passCount;
 
@@ -81,6 +85,53 @@ namespace ASMP.ViewModel
         public string AcceptedBarcodeFormatsDisplay => _barcodeFormatBLL.HasFormatRestriction
             ? string.Join(" / ", _barcodeFormatBLL.AcceptedFormats)
             : "無限制";
+
+        /// <summary>
+        /// 當文件模擬模式中有測項收到 ERROR 正在等待 F1 時，觸發放行並回傳 true。
+        /// </summary>
+        public bool TryTriggerForcePassF1()
+        {
+            TaskCompletionSource<bool>? waiter = null;
+            lock (_f1WaitLock)
+            {
+                if (_f1WaitQueue.Count > 0)
+                {
+                    waiter = _f1WaitQueue.Dequeue();
+                }
+            }
+
+            return waiter != null && waiter.TrySetResult(true);
+        }
+
+        private Task<bool> WaitForForcePassF1Async()
+        {
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_f1WaitLock)
+            {
+                _f1WaitQueue.Enqueue(tcs);
+            }
+            return tcs.Task;
+        }
+
+        private void CancelPendingF1Waiters()
+        {
+            lock (_f1WaitLock)
+            {
+                while (_f1WaitQueue.Count > 0)
+                {
+                    _f1WaitQueue.Dequeue().TrySetResult(false);
+                }
+            }
+        }
+
+        private static bool IsMessageWindowDll(string? functionTestType)
+        {
+            if (string.IsNullOrWhiteSpace(functionTestType))
+                return false;
+
+            return functionTestType.Contains("MessageWindowDLL.dll", StringComparison.OrdinalIgnoreCase)
+                || functionTestType.Contains("MessageWindowsDLL.dll", StringComparison.OrdinalIgnoreCase);
+        }
 
         // DataGridView 的資料來源。使用 BindingList<T>實現雙向資料繫結。
         public BindingList<TestStepViewModel> TestSteps { get; } = [];
@@ -208,8 +259,9 @@ namespace ASMP.ViewModel
 
                 if (settings != null)
                 {
-                    Console.WriteLine($"[ViewModel] MTT 設定完成。LoopCount: {settings.LoopCount}");
-                    _loopCount = settings.LoopCount;
+                    Console.WriteLine($"[ViewModel] MTT 設定完成。LoopCount: {settings.LoopCount}, 文件模擬模式(單次): {settings.IsDocSimMode}");
+                    _isDocSimMode = settings.IsDocSimMode;
+                    _loopCount = _isDocSimMode ? 1 : settings.LoopCount;
                     _testPlan = settings.ModifiedTestPlan;
                     ResetForNewTest("WAIT");
                     TestSteps.Clear();
@@ -262,95 +314,115 @@ namespace ASMP.ViewModel
                 _uiSyncContext.Post(_ => IsScanBarcodeVisible = false, null);
                 bool overallSuccess = true;
                 _firstErrorDetail = null;
-                for (int currentLoop = 1; currentLoop <= _loopCount; currentLoop++)
+
+                bool useDocSimMode = _isDocSimMode;
+                int effectiveLoopCount = useDocSimMode ? 1 : _loopCount;
+                if (useDocSimMode)
                 {
-                    Console.WriteLine($"[ViewModel] --- 開始測試循環 {currentLoop} / {_loopCount} ---");
-                    var testResult = new TestResultModel { ScanBarcodeNumber = barcode };
-                    var logBuilder = new StringBuilder();
-                    // 更新UI顯示當前循環次數
-                    if (_loopCount > 1)
+                    Console.WriteLine("[ViewModel] 本次以「文件模擬模式」執行（傳入 Handle=0，非 MessageWindowDLL 收到 ERROR 等待 F1 強制 PASS，執行一次後自動回復）。");
+                }
+
+                try
+                {
+                    for (int currentLoop = 1; currentLoop <= effectiveLoopCount; currentLoop++)
                     {
-                        _uiSyncContext.Post(_ => LoopStatus = $"Loop: {currentLoop} / {_loopCount}", null);
-                    }
-                    // 2. 初始化測試
-                    ResetForNewTest("TESTTING");
-                    var totalTimeStopwatch = Stopwatch.StartNew();
-                    var totalTimeTimer = new System.Threading.Timer(
-                        _ => _uiSyncContext.Post(s => TotalTestTime = $"Total Time: {totalTimeStopwatch.Elapsed.TotalSeconds:F2}", null),
-                        null, 0, 100);
-
-                    // 3. 執行所有測試步驟
-                    bool isPassed = await ExecuteTestStepsAsync(testResult, logBuilder);
-                    if (testResult.FinalResult == "FAIL") isPassed = false;
-
-                    // 4. 測試結束，停止計時並更新最終結果
-                    totalTimeStopwatch.Stop();
-                    totalTimeTimer.Dispose();
-                    _uiSync_UpdateTotalTime(totalTimeStopwatch.Elapsed.TotalSeconds);
-                    Console.WriteLine($"[ViewModel] 循環 {currentLoop} 結束。結果: {(isPassed ? "PASS" : "FAIL")}, 總耗時: {totalTimeStopwatch.Elapsed.TotalSeconds:F2}s");
-
-                    if (currentLoop == _loopCount || !isPassed)
-                    {
-                        _uiSyncContext.Post(_ =>
+                        Console.WriteLine($"[ViewModel] --- 開始測試循環 {currentLoop} / {effectiveLoopCount} ---");
+                        var testResult = new TestResultModel { ScanBarcodeNumber = barcode };
+                        var logBuilder = new StringBuilder();
+                        // 更新UI顯示當前循環次數
+                        if (effectiveLoopCount > 1)
                         {
-                            OverallResult = isPassed ? "PASS" : "FAIL";
-                            OverallResultColor = isPassed ? Color.Green : Color.Red;
-                        }, null);
-                    }
-                    string finalResultStr = isPassed ? "PASS" : "FAIL";
-                    string errorCode = "";
-                    string errorMsg = "";
-
-                    if (isPassed)
-                    {
-                        if(barcode != "0")
-                            _passCount++; // 只有 PASS 才增加計數
-                    }
-                    else
-                    {
-                        string logForErrorCode = _firstErrorDetail ?? logBuilder.ToString();
-                        errorCode = _errorCodeBLL.GetErrorCodeKey(logBuilder.ToString()) ?? "E999";
-                        errorMsg = _errorCodeBLL.GetErrorDescription(errorCode);
-                        Console.WriteLine($"[ViewModel] 測試失敗。ErrorCode: {errorCode}, Msg: {errorMsg}");
-                    }
-
-                    var logInfo = new LogDisplayInfo
-                    {
-                        Timestamp = DateTime.Now.ToString("MM:dd_HH:mm:ss"),
-                        PassCount = _passCount,
-                        Barcode = barcode,
-                        Result = finalResultStr,
-                        ErrorCode = errorCode,
-                        ErrorMessage = errorMsg,
-                        IsFail = !isPassed
-                    };
-
-                    _uiSyncContext.Post(_ => LogMessageAppended?.Invoke(logInfo), null);
-                    LogData.Append(_loginInfo, logInfo);
-
-
-                    testResult.FinalResult = finalResultStr;
-                    testResult.ErrorCode = errorCode;
-
-                    if (!LoggingBLL.SaveToCSV(_loginInfo, testResult) && !_nasWarningShown)
-                    {
-                        Console.WriteLine("[ViewModel] [警告] 無法連線至伺服器，Log 儲存於本地");
-                        _uiSyncContext.Post(_ => ShowMessageRequested?.Invoke("沒有連線到伺服器，傳送LOG失敗!\nNot connected to the server, failed to send log file!"), null);
-                        _nasWarningShown = true;
-                    }
-
-                    if (!isPassed)
-                    {
-                        overallSuccess = false;
-                        if (_loopCount > 1)
-                        {
-                            _uiSyncContext.Post(_ => LoopStatus = $"FAIL at Loop: {currentLoop} / {_loopCount}", null);
+                            _uiSyncContext.Post(_ => LoopStatus = $"Loop: {currentLoop} / {effectiveLoopCount}", null);
                         }
-                        break;
+                        // 2. 初始化測試
+                        ResetForNewTest("TESTTING");
+                        var totalTimeStopwatch = Stopwatch.StartNew();
+                        var totalTimeTimer = new System.Threading.Timer(
+                            _ => _uiSyncContext.Post(s => TotalTestTime = $"Total Time: {totalTimeStopwatch.Elapsed.TotalSeconds:F2}", null),
+                            null, 0, 100);
+
+                        // 3. 執行所有測試步驟
+                        bool isPassed = await ExecuteTestStepsAsync(testResult, logBuilder, useDocSimMode);
+                        if (testResult.FinalResult == "FAIL") isPassed = false;
+
+                        // 4. 測試結束，停止計時並更新最終結果
+                        totalTimeStopwatch.Stop();
+                        totalTimeTimer.Dispose();
+                        _uiSync_UpdateTotalTime(totalTimeStopwatch.Elapsed.TotalSeconds);
+                        Console.WriteLine($"[ViewModel] 循環 {currentLoop} 結束。結果: {(isPassed ? "PASS" : "FAIL")}, 總耗時: {totalTimeStopwatch.Elapsed.TotalSeconds:F2}s");
+
+                        if (currentLoop == effectiveLoopCount || !isPassed)
+                        {
+                            _uiSyncContext.Post(_ =>
+                            {
+                                OverallResult = isPassed ? "PASS" : "FAIL";
+                                OverallResultColor = isPassed ? Color.Green : Color.Red;
+                            }, null);
+                        }
+                        string finalResultStr = isPassed ? "PASS" : "FAIL";
+                        string errorCode = "";
+                        string errorMsg = "";
+
+                        if (isPassed)
+                        {
+                            if(barcode != "0")
+                                _passCount++; // 只有 PASS 才增加計數
+                        }
+                        else
+                        {
+                            string logForErrorCode = _firstErrorDetail ?? logBuilder.ToString();
+                            errorCode = _errorCodeBLL.GetErrorCodeKey(logBuilder.ToString()) ?? "E999";
+                            errorMsg = _errorCodeBLL.GetErrorDescription(errorCode);
+                            Console.WriteLine($"[ViewModel] 測試失敗。ErrorCode: {errorCode}, Msg: {errorMsg}");
+                        }
+
+                        var logInfo = new LogDisplayInfo
+                        {
+                            Timestamp = DateTime.Now.ToString("MM:dd_HH:mm:ss"),
+                            PassCount = _passCount,
+                            Barcode = barcode,
+                            Result = finalResultStr,
+                            ErrorCode = errorCode,
+                            ErrorMessage = errorMsg,
+                            IsFail = !isPassed
+                        };
+
+                        _uiSyncContext.Post(_ => LogMessageAppended?.Invoke(logInfo), null);
+                        LogData.Append(_loginInfo, logInfo);
+
+
+                        testResult.FinalResult = finalResultStr;
+                        testResult.ErrorCode = errorCode;
+
+                        if (!LoggingBLL.SaveToCSV(_loginInfo, testResult) && !_nasWarningShown)
+                        {
+                            Console.WriteLine("[ViewModel] [警告] 無法連線至伺服器，Log 儲存於本地");
+                            _uiSyncContext.Post(_ => ShowMessageRequested?.Invoke("沒有連線到伺服器，傳送LOG失敗!\nNot connected to the server, failed to send log file!"), null);
+                            _nasWarningShown = true;
+                        }
+
+                        if (!isPassed)
+                        {
+                            overallSuccess = false;
+                            if (effectiveLoopCount > 1)
+                            {
+                                _uiSyncContext.Post(_ => LoopStatus = $"FAIL at Loop: {currentLoop} / {effectiveLoopCount}", null);
+                            }
+                            break;
+                        }
+                        if (currentLoop < effectiveLoopCount)
+                        {
+                            await Task.Delay(500);
+                        }
                     }
-                    if (currentLoop < _loopCount)
+                }
+                finally
+                {
+                    if (useDocSimMode)
                     {
-                        await Task.Delay(500);
+                        _isDocSimMode = false;
+                        CancelPendingF1Waiters();
+                        Console.WriteLine("[ViewModel] 文件模擬模式已完成一次執行，已自動回復原本功能。");
                     }
                 }
                 _uiSyncContext.Send(_ =>
@@ -428,7 +500,7 @@ namespace ASMP.ViewModel
         {
             _uiSyncContext.Post(_ => TotalTestTime = $"Total Time: {seconds:F2}", null);
         }
-        private async Task<bool> ExecuteTestStepsAsync(TestResultModel testResult, StringBuilder logBuilder)
+        private async Task<bool> ExecuteTestStepsAsync(TestResultModel testResult, StringBuilder logBuilder, bool useDocSimMode)
         {
             // 1. 先將所有 Tasks 進行分組 (照您原有的 Enable 分組邏輯)
             var allSubGroups = new List<List<(ItemTask task, int index)>>();
@@ -465,7 +537,7 @@ namespace ASMP.ViewModel
                             if (parallelWaitingList.Count > 1)
                             {
                                 var tasks = parallelWaitingList.Select(g =>
-                                    ExecuteSingleGroupAsync(g, testResult, logBuilder, true)).ToList();
+                                    ExecuteSingleGroupAsync(g, testResult, logBuilder, true, useDocSimMode: useDocSimMode)).ToList();
 
                                 bool[] results = await Task.WhenAll(tasks);
                                 parallelWaitingList.Clear();
@@ -480,7 +552,7 @@ namespace ASMP.ViewModel
                             {
                                 parallelWaitingList.Add(group);
                                 var tasks = parallelWaitingList.Select(g =>
-                                    ExecuteSingleGroupAsync(g, testResult, logBuilder, true)).ToList();
+                                    ExecuteSingleGroupAsync(g, testResult, logBuilder, true, useDocSimMode: useDocSimMode)).ToList();
 
                                 bool[] results = await Task.WhenAll(tasks);
                                 parallelWaitingList.Clear();
@@ -489,7 +561,7 @@ namespace ASMP.ViewModel
                             }
                             else
                             {
-                                bool result = await ExecuteSingleGroupAsync(group, testResult, logBuilder, true);
+                                bool result = await ExecuteSingleGroupAsync(group, testResult, logBuilder, true, useDocSimMode: useDocSimMode);
                                 if (!result) return false;
                             }
                         }
@@ -559,7 +631,7 @@ namespace ASMP.ViewModel
                 }
             }, null);
         }
-        private async Task<bool> ExecuteSingleGroupAsync(List<(ItemTask task, int index)> group, TestResultModel testResult, StringBuilder logBuilder, bool canRequestScroll, int minTaskIndex = -1)
+        private async Task<bool> ExecuteSingleGroupAsync(List<(ItemTask task, int index)> group, TestResultModel testResult, StringBuilder logBuilder, bool canRequestScroll, int minTaskIndex = -1, bool useDocSimMode = false)
         {
             foreach (var (task, index) in group)
             {
@@ -610,11 +682,12 @@ namespace ASMP.ViewModel
                     else
                     {
                         bool isRetry = (minTaskIndex != -1);
+                        IntPtr targetHandle = useDocSimMode ? IntPtr.Zero : _ownerHandle;
                         return DLLManagerBLL.ExecuteSpecificPlugin(
                             task.FunctionTestType,
                             task.FunctionTestPath,
                             out stepDetail,
-                            _ownerHandle,
+                            targetHandle,
                             testResult,
                             isRetry
                         );
@@ -622,6 +695,18 @@ namespace ASMP.ViewModel
                 });
 
                 stepPassed = await executionTask;
+
+                if (useDocSimMode && !stepPassed && !IsMessageWindowDll(task.FunctionTestType))
+                {
+                    Console.WriteLine($"[MTT-文件模式] 項目 [{task.Name}] 收到 ERROR ({stepDetail})，等待使用者按下 F1 強制 PASS...");
+                    bool forcedPass = await WaitForForcePassF1Async();
+                    if (forcedPass)
+                    {
+                        stepPassed = true;
+                        stepDetail = "LOG:PASS#";
+                        Console.WriteLine($"[MTT-文件模式] 收到 F1，項目 [{task.Name}] 已轉為 PASSED (Detail: LOG:PASS#)");
+                    }
+                }
 
 
                 stepStopwatch.Stop();
