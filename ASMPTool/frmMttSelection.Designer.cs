@@ -230,7 +230,7 @@
             chkDocSimMode.Name = "chkDocSimMode";
             chkDocSimMode.Size = new Size(510, 28);
             chkDocSimMode.TabIndex = 6;
-            chkDocSimMode.Text = "文件模擬模式 (收到 ERROR 等 F1 強制 PASS，僅執行一次)";
+            chkDocSimMode.Text = "文件模擬模式 (僅執行 Msg/Scan/USB 視窗，其餘不載入 DLL 等 F1，單次)";
             chkDocSimMode.UseVisualStyleBackColor = true;
             chkDocSimMode.CheckedChanged += chkDocSimMode_CheckedChanged;
             // 

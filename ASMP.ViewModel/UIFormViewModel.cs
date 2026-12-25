@@ -131,8 +131,17 @@ namespace ASMP.ViewModel
             if (string.IsNullOrWhiteSpace(functionTestType))
                 return false;
 
-            return functionTestType.Contains("MessageWindowDLL.dll", StringComparison.OrdinalIgnoreCase)
-                || functionTestType.Contains("MessageWindowsDLL.dll", StringComparison.OrdinalIgnoreCase);
+            return functionTestType.Contains("MessageWindowDLL", StringComparison.OrdinalIgnoreCase)
+                || functionTestType.Contains("MessageWindowsDLL", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsDocSimInteractiveDll(string? functionTestType)
+        {
+            if (string.IsNullOrWhiteSpace(functionTestType))
+                return false;
+
+            return functionTestType.Contains("ScanDLL", StringComparison.OrdinalIgnoreCase)
+                || functionTestType.Contains("USBDevConnInfoDLL", StringComparison.OrdinalIgnoreCase);
         }
 
         // DataGridView 的資料來源。使用 BindingList<T>實現雙向資料繫結。
@@ -322,7 +331,7 @@ namespace ASMP.ViewModel
                 int effectiveLoopCount = useDocSimMode ? 1 : _loopCount;
                 if (useDocSimMode)
                 {
-                    Console.WriteLine("[ViewModel] 本次以「文件模擬模式」執行（傳入 Handle=0，非 MessageWindowDLL 收到 ERROR 等待 F1 強制 PASS，執行一次後自動回復）。");
+                    Console.WriteLine("[ViewModel] 本次以「文件模擬模式」執行（傳入 Handle=0；僅執行 MessageWindowDLL / ScanDLL / USBDevConnInfoDLL，其餘不載入 DLL 直接等 F1 強制 PASS，執行一次後自動回復）。");
                 }
 
                 try
@@ -688,39 +697,61 @@ namespace ASMP.ViewModel
 
                 string stepDetail = "";
                 bool stepPassed = false;
+                bool isMessageWindowDll = IsMessageWindowDll(task.FunctionTestType);
+                bool isDocSimInteractiveDll = IsDocSimInteractiveDll(task.FunctionTestType);
+                bool skipNativeExecution = useDocSimMode && !isMessageWindowDll && !isDocSimInteractiveDll;
 
-                var executionTask = Task.Run(() =>
+                if (skipNativeExecution)
                 {
-                    if (task.FunctionTestType.Contains("MessageWindows.exe"))
-                    {//目前沒使用這個功能，已經用了MessageWindowsDLL替代
-                        return MessageBoxBLL.ExecuteMessageBox(task.FunctionTestType, out stepDetail);
-                    }
-                    else
-                    {
-                        bool isRetry = (minTaskIndex != -1);
-                        IntPtr targetHandle = useDocSimMode ? IntPtr.Zero : _ownerHandle;
-                        return DLLManagerBLL.ExecuteSpecificPlugin(
-                            task.FunctionTestType,
-                            task.FunctionTestPath,
-                            out stepDetail,
-                            targetHandle,
-                            testResult,
-                            isRetry
-                        );
-                    }
-                });
-
-                stepPassed = await executionTask;
-
-                if (useDocSimMode && !stepPassed && !IsMessageWindowDll(task.FunctionTestType))
-                {
-                    Console.WriteLine($"[MTT-文件模式] 項目 [{task.Name}] 收到 ERROR ({stepDetail})，等待使用者按下 F1 強制 PASS...");
+                    Console.WriteLine($"[MTT-文件模式] 項目 [{task.Name}] ({Path.GetFileName(task.FunctionTestType)}) 不載入 DLL，等待使用者按下 F1 強制 PASS...");
                     bool forcedPass = await WaitForForcePassF1Async();
                     if (forcedPass)
                     {
                         stepPassed = true;
                         stepDetail = "LOG:PASS#";
                         Console.WriteLine($"[MTT-文件模式] 收到 F1，項目 [{task.Name}] 已轉為 PASSED (Detail: LOG:PASS#)");
+                    }
+                    else
+                    {
+                        stepPassed = false;
+                        stepDetail = "LOG:ERROR_DOC_SIM_CANCELED#";
+                    }
+                }
+                else
+                {
+                    var executionTask = Task.Run(() =>
+                    {
+                        if (task.FunctionTestType.Contains("MessageWindows.exe"))
+                        {//目前沒使用這個功能，已經用了MessageWindowsDLL替代
+                            return MessageBoxBLL.ExecuteMessageBox(task.FunctionTestType, out stepDetail);
+                        }
+                        else
+                        {
+                            bool isRetry = (minTaskIndex != -1);
+                            IntPtr targetHandle = useDocSimMode ? IntPtr.Zero : _ownerHandle;
+                            return DLLManagerBLL.ExecuteSpecificPlugin(
+                                task.FunctionTestType,
+                                task.FunctionTestPath,
+                                out stepDetail,
+                                targetHandle,
+                                testResult,
+                                isRetry
+                            );
+                        }
+                    });
+
+                    stepPassed = await executionTask;
+
+                    if (useDocSimMode && !stepPassed && !isMessageWindowDll)
+                    {
+                        Console.WriteLine($"[MTT-文件模式] 項目 [{task.Name}] 收到 ERROR ({stepDetail})，等待使用者按下 F1 強制 PASS...");
+                        bool forcedPass = await WaitForForcePassF1Async();
+                        if (forcedPass)
+                        {
+                            stepPassed = true;
+                            stepDetail = "LOG:PASS#";
+                            Console.WriteLine($"[MTT-文件模式] 收到 F1，項目 [{task.Name}] 已轉為 PASSED (Detail: LOG:PASS#)");
+                        }
                     }
                 }
 
