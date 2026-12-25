@@ -254,6 +254,7 @@ namespace ASMPTool
                 {
                     ModifiedTestPlan = mttForm.ModifiedTestPlan,
                     LoopCount = mttForm.LoopCount,
+                    LoopDelaySeconds = mttForm.LoopDelaySeconds,
                     IsDocSimMode = mttForm.IsDocSimMode
                 };
             }

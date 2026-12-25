@@ -15,6 +15,7 @@ namespace ASMP.ViewModel
     {
         public INIFileModel ModifiedTestPlan { get; set; } = new INIFileModel();
         public int LoopCount { get; set; } = 1;
+        public int LoopDelaySeconds { get; set; } = 0;
         public bool IsDocSimMode { get; set; } = false;
     }
     // 用於控制流程跳轉的例外
@@ -44,6 +45,7 @@ namespace ASMP.ViewModel
         private string _currentTime = DateTime.Now.ToString("HH:mm:ss");
         private string _loopStatus = ""; 
         private int _loopCount = 1;
+        private int _loopDelaySeconds = 0;
         private bool _isDocSimMode = false;
         private readonly object _f1WaitLock = new();
         private readonly Queue<TaskCompletionSource<bool>> _f1WaitQueue = new();
@@ -259,9 +261,10 @@ namespace ASMP.ViewModel
 
                 if (settings != null)
                 {
-                    Console.WriteLine($"[ViewModel] MTT 設定完成。LoopCount: {settings.LoopCount}, 文件模擬模式(單次): {settings.IsDocSimMode}");
+                    Console.WriteLine($"[ViewModel] MTT 設定完成。LoopCount: {settings.LoopCount}, LoopDelay: {settings.LoopDelaySeconds}s, 文件模擬模式(單次): {settings.IsDocSimMode}");
                     _isDocSimMode = settings.IsDocSimMode;
                     _loopCount = _isDocSimMode ? 1 : settings.LoopCount;
+                    _loopDelaySeconds = _isDocSimMode ? 0 : settings.LoopDelaySeconds;
                     _testPlan = settings.ModifiedTestPlan;
                     ResetForNewTest("WAIT");
                     TestSteps.Clear();
@@ -412,7 +415,20 @@ namespace ASMP.ViewModel
                         }
                         if (currentLoop < effectiveLoopCount)
                         {
-                            await Task.Delay(500);
+                            if (_loopDelaySeconds > 0)
+                            {
+                                Console.WriteLine($"[ViewModel] 循環 {currentLoop} 完成，等待 {_loopDelaySeconds} 秒後進行下一次測試...");
+                                for (int remaining = _loopDelaySeconds; remaining > 0; remaining--)
+                                {
+                                    int sec = remaining;
+                                    _uiSyncContext.Post(_ => LoopStatus = $"Loop: {currentLoop} / {effectiveLoopCount} (等待 {sec}s 後繼續)", null);
+                                    await Task.Delay(1000);
+                                }
+                            }
+                            else
+                            {
+                                await Task.Delay(500);
+                            }
                         }
                     }
                 }

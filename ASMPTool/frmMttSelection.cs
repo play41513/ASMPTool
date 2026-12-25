@@ -20,6 +20,7 @@ namespace ASMPTool
         private bool _isUpdatingFromCode = false;
         public List<bool> EnabledStates { get; private set; } = [];
         public int LoopCount { get; private set; } = 1;
+        public int LoopDelaySeconds { get; private set; } = 0;
         public bool IsDocSimMode { get; private set; } = false;
         public frmMttSelection(List<Tuple<string, int>> testItemHeaders, INIFileModel currentTestPlan, LoginInfoModel loginInfo)
         {
@@ -119,6 +120,7 @@ namespace ASMPTool
         {
             IsDocSimMode = chkDocSimMode.Checked;
             LoopCount = (!IsDocSimMode && chkLoopTest.Checked) ? (int)numLoopCount.Value : 1;
+            LoopDelaySeconds = (!IsDocSimMode && chkLoopTest.Checked) ? (int)numLoopDelaySeconds.Value : 0;
             this.DialogResult = DialogResult.OK;
             this.Close();
         }
@@ -131,7 +133,9 @@ namespace ASMPTool
 
         private void chkLoopTest_CheckedChanged(object sender, EventArgs e)
         {
-            numLoopCount.Enabled = chkLoopTest.Checked;
+            bool loopEnabled = chkLoopTest.Checked && !chkDocSimMode.Checked;
+            numLoopCount.Enabled = loopEnabled;
+            numLoopDelaySeconds.Enabled = loopEnabled;
         }
 
         private void chkDocSimMode_CheckedChanged(object? sender, EventArgs e)
@@ -141,11 +145,13 @@ namespace ASMPTool
                 chkLoopTest.Checked = false;
                 chkLoopTest.Enabled = false;
                 numLoopCount.Enabled = false;
+                numLoopDelaySeconds.Enabled = false;
             }
             else
             {
                 chkLoopTest.Enabled = true;
                 numLoopCount.Enabled = chkLoopTest.Checked;
+                numLoopDelaySeconds.Enabled = chkLoopTest.Checked;
             }
         }
 
