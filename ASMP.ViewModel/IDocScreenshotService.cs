@@ -10,9 +10,9 @@ namespace ASMP.ViewModel
     public interface IDocScreenshotService
     {
         void StartSession(string productModel, string workStation);
-        void CaptureNow(string label);
+        void CaptureNow(string label, bool fromScreenOrigin = false);
         object? CaptureWindowSnapshot();
-        Task WatchAndCaptureDialogAsync(object? windowSnapshot, string label, CancellationToken cancellationToken);
+        Task WatchAndCaptureDialogAsync(object? windowSnapshot, string label, bool fromScreenOrigin, CancellationToken cancellationToken);
         void PromptSaveAndCleanup();
         void DiscardSession();
     }

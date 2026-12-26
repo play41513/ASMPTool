@@ -90,7 +90,7 @@ namespace ASMPTool
             }
         }
 
-        public void CaptureNow(string label)
+        public void CaptureNow(string label, bool fromScreenOrigin = false)
         {
             lock (_captureLock)
             {
@@ -99,8 +99,8 @@ namespace ASMPTool
 
                 try
                 {
-                    var (width, height) = GetCaptureSizeFromOriginToFormBottomRight();
-                    if (width <= 0 || height <= 0)
+                    Rectangle captureRect = GetCaptureRectangle(fromScreenOrigin);
+                    if (captureRect.Width <= 0 || captureRect.Height <= 0)
                         return;
 
                     _sequence++;
@@ -108,17 +108,24 @@ namespace ASMPTool
                     string fileName = $"{_sequence:D3}_{safeLabel}.png";
                     string filePath = Path.Combine(_tempDir, fileName);
 
-                    using (var bitmap = new Bitmap(width, height))
+                    using (var bitmap = new Bitmap(captureRect.Width, captureRect.Height))
                     {
                         using (var g = Graphics.FromImage(bitmap))
                         {
-                            g.CopyFromScreen(0, 0, 0, 0, new Size(width, height), CopyPixelOperation.SourceCopy);
+                            g.CopyFromScreen(
+                                captureRect.Left,
+                                captureRect.Top,
+                                0,
+                                0,
+                                captureRect.Size,
+                                CopyPixelOperation.SourceCopy);
                         }
                         bitmap.Save(filePath, ImageFormat.Png);
                     }
 
                     _capturedCount++;
-                    Console.WriteLine($"[DocScreenshot] 已自動截圖 ({width}x{height}): {fileName}");
+                    string modeText = fromScreenOrigin ? "Origin(0,0)->FormBR" : "FormOnly";
+                    Console.WriteLine($"[DocScreenshot] 已自動截圖 [{modeText}] ({captureRect.Left},{captureRect.Top} {captureRect.Width}x{captureRect.Height}): {fileName}");
                 }
                 catch (Exception ex)
                 {
@@ -132,7 +139,7 @@ namespace ASMPTool
             return GetVisibleProcessWindows();
         }
 
-        public async Task WatchAndCaptureDialogAsync(object? windowSnapshot, string label, CancellationToken cancellationToken)
+        public async Task WatchAndCaptureDialogAsync(object? windowSnapshot, string label, bool fromScreenOrigin, CancellationToken cancellationToken)
         {
             var beforeWindows = windowSnapshot as HashSet<IntPtr> ?? [];
 
@@ -164,7 +171,7 @@ namespace ASMPTool
                     {
                         // 偵測到 DLL 視窗彈出後，稍候讓圖片與清單繪製完成再截圖
                         await Task.Delay(settleDelayMs, cancellationToken);
-                        CaptureNow(label);
+                        CaptureNow(label, fromScreenOrigin);
                         return;
                     }
                 }
@@ -172,7 +179,7 @@ namespace ASMPTool
                 // 若逾時仍未偵測到同行程新視窗（例如外部子行程視窗），若尚未取消仍補截一張
                 if (!cancellationToken.IsCancellationRequested)
                 {
-                    CaptureNow(label);
+                    CaptureNow(label, fromScreenOrigin);
                 }
             }
             catch (OperationCanceledException)
@@ -298,7 +305,7 @@ namespace ASMPTool
             _capturedCount = 0;
         }
 
-        private (int width, int height) GetCaptureSizeFromOriginToFormBottomRight()
+        private Rectangle GetCaptureRectangle(bool fromScreenOrigin)
         {
             RECT rect;
             bool gotRect = DwmGetWindowAttribute(
@@ -313,18 +320,28 @@ namespace ASMPTool
             }
 
             Rectangle virtualScreen = SystemInformation.VirtualScreen;
-            int maxRight = virtualScreen.Right;
-            int maxBottom = virtualScreen.Bottom;
-
-            if (!gotRect || rect.Right <= 0 || rect.Bottom <= 0)
+            if (!gotRect || rect.Right <= rect.Left || rect.Bottom <= rect.Top)
             {
                 Rectangle primary = Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
-                return (primary.Width, primary.Height);
+                return primary;
             }
 
-            int width = Math.Max(1, Math.Min(rect.Right, maxRight));
-            int height = Math.Max(1, Math.Min(rect.Bottom, maxBottom));
-            return (width, height);
+            if (fromScreenOrigin)
+            {
+                // MessageWindowDLL / USBDevConnInfoDLL：擷取螢幕 (0, 0) 至 ASMPTool 最右下角
+                int width = Math.Max(1, Math.Min(rect.Right, virtualScreen.Right));
+                int height = Math.Max(1, Math.Min(rect.Bottom, virtualScreen.Bottom));
+                return new Rectangle(0, 0, width, height);
+            }
+            else
+            {
+                // 其他情境（主畫面、ScanDLL、測項 PASS、總 PASS）：只擷取 ASMPTool 視窗範圍
+                int left = Math.Max(virtualScreen.Left, rect.Left);
+                int top = Math.Max(virtualScreen.Top, rect.Top);
+                int right = Math.Min(virtualScreen.Right, rect.Right);
+                int bottom = Math.Min(virtualScreen.Bottom, rect.Bottom);
+                return new Rectangle(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
+            }
         }
 
         private static HashSet<IntPtr> GetVisibleProcessWindows()

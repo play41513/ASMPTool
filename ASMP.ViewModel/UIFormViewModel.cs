@@ -761,12 +761,15 @@ namespace ASMP.ViewModel
                 else
                 {
                     bool shouldCaptureDialog = useDocSimMode && (isMessageWindowDll || isDocSimInteractiveDll) && _docScreenshotService != null;
+                    bool captureDialogFromOrigin = isMessageWindowDll
+                        || task.FunctionTestType.Contains("USBDevConnInfoDLL", StringComparison.OrdinalIgnoreCase);
                     object? windowSnapshot = shouldCaptureDialog ? _docScreenshotService!.CaptureWindowSnapshot() : null;
                     using var dialogCapCts = new CancellationTokenSource();
                     Task? dialogCapTask = shouldCaptureDialog
                         ? _docScreenshotService!.WatchAndCaptureDialogAsync(
                             windowSnapshot,
                             $"Step{index + 1:D2}_{task.Name}_Dialog",
+                            captureDialogFromOrigin,
                             dialogCapCts.Token)
                         : null;
 
