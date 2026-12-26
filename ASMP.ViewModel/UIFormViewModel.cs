@@ -331,7 +331,7 @@ namespace ASMP.ViewModel
                 int effectiveLoopCount = useDocSimMode ? 1 : _loopCount;
                 if (useDocSimMode)
                 {
-                    Console.WriteLine("[ViewModel] 本次以「文件模擬模式」執行（傳入 Handle=0；僅執行 MessageWindowDLL / ScanDLL / USBDevConnInfoDLL，其餘不載入 DLL 直接等 F1 強制 PASS，執行一次後自動回復）。");
+                    Console.WriteLine("[ViewModel] 本次以「文件模擬模式」執行（僅執行 MessageWindowDLL / ScanDLL / USBDevConnInfoDLL，其餘不載入 DLL 直接等 F1 強制 PASS，執行一次後自動回復）。");
                 }
 
                 try
@@ -728,12 +728,11 @@ namespace ASMP.ViewModel
                         else
                         {
                             bool isRetry = (minTaskIndex != -1);
-                            IntPtr targetHandle = useDocSimMode ? IntPtr.Zero : _ownerHandle;
                             return DLLManagerBLL.ExecuteSpecificPlugin(
                                 task.FunctionTestType,
                                 task.FunctionTestPath,
                                 out stepDetail,
-                                targetHandle,
+                                _ownerHandle,
                                 testResult,
                                 isRetry
                             );
