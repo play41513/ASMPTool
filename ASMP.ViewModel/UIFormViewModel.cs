@@ -35,7 +35,9 @@ namespace ASMP.ViewModel
         private INIFileModel _testPlan;
         private readonly ErrorCodeBLL _errorCodeBLL;
         private readonly BarcodeFormatBLL _barcodeFormatBLL;
+        private readonly IDocScreenshotService? _docScreenshotService;
         private readonly IntPtr _ownerHandle;
+        private Task? _pendingMainScreenCaptureTask;
 
         // --- UI 狀態的私有儲存 ---
         private string _overallResult = "WAIT";
@@ -166,13 +168,16 @@ namespace ASMP.ViewModel
         public event Func<List<Tuple<string, int>>, INIFileModel, MttSettings?>? ShowMttSelectionDialogRequested;
         // 詢問使用者是否重測 (回傳 true 表示重測)
         public event Func<string, bool>? ConfirmRetryRequested;
+        // 要求 UI 立即刷新重繪（供文件模擬模式截圖前使用）
+        public event Action? RefreshUiRequested;
 
         #endregion
 
-        public UIFormViewModel(IntPtr ownerHandle, LoginInfoModel loginInfo)
+        public UIFormViewModel(IntPtr ownerHandle, LoginInfoModel loginInfo, IDocScreenshotService? docScreenshotService = null)
         {
             _ownerHandle = ownerHandle;
             _loginInfo = loginInfo;
+            _docScreenshotService = docScreenshotService;
             _errorCodeBLL = new ErrorCodeBLL();
             _barcodeFormatBLL = new BarcodeFormatBLL(_loginInfo.ProductModel, _loginInfo.WorkStation);
             _uiSyncContext = SynchronizationContext.Current ?? new SynchronizationContext();
@@ -281,6 +286,24 @@ namespace ASMP.ViewModel
                     {
                         TestSteps.Add(new TestStepViewModel(i, _testPlan.Tasks[i]));
                     }
+
+                    if (_isDocSimMode && _docScreenshotService != null)
+                    {
+                        _docScreenshotService.StartSession(_loginInfo.ProductModel, _loginInfo.WorkStation);
+                        _pendingMainScreenCaptureTask = Task.Run(async () =>
+                        {
+                            // 等待 MTT 設定視窗完全關閉與主畫面重繪完成後，立即存一張主頁面截圖
+                            await Task.Delay(350);
+                            _uiSyncContext.Send(_ => RefreshUiRequested?.Invoke(), null);
+                            await Task.Delay(100);
+                            _docScreenshotService.CaptureNow("MainScreen");
+                        });
+                    }
+                    else
+                    {
+                        _docScreenshotService?.DiscardSession();
+                        _pendingMainScreenCaptureTask = null;
+                    }
                 }
                 else
                     Console.WriteLine("[ViewModel] 使用者取消 MTT 設定");
@@ -322,6 +345,15 @@ namespace ASMP.ViewModel
                     Console.WriteLine("[ViewModel] 掃描等待被取消 (可能是進入 MTT 或其他操作)");
                     continue;
                 }
+
+                // 若 MTT 設定完成後的主畫面截圖尚在進行，先等它完成再隱藏條碼框開始測試
+                var pendingMainCap = _pendingMainScreenCaptureTask;
+                if (pendingMainCap != null)
+                {
+                    await pendingMainCap;
+                    _pendingMainScreenCaptureTask = null;
+                }
+
                 _uiSyncContext.Post(_ => LoopStatus = "", null);
                 _uiSyncContext.Post(_ => IsScanBarcodeVisible = false, null);
                 bool overallSuccess = true;
@@ -440,21 +472,30 @@ namespace ASMP.ViewModel
                             }
                         }
                     }
+
+                    _uiSyncContext.Send(_ =>
+                    {
+                        OverallResult = overallSuccess ? "PASS" : "FAIL";
+                        OverallResultColor = overallSuccess ? Color.Green : Color.Red;
+                    }, null);
+
+                    if (useDocSimMode && overallSuccess && _docScreenshotService != null)
+                    {
+                        _uiSyncContext.Send(_ => RefreshUiRequested?.Invoke(), null);
+                        await Task.Delay(200);
+                        _docScreenshotService.CaptureNow("Final_PASS");
+                    }
                 }
                 finally
                 {
                     if (useDocSimMode)
                     {
+                        _docScreenshotService?.PromptSaveAndCleanup();
                         _isDocSimMode = false;
                         CancelPendingF1Waiters();
                         Console.WriteLine("[ViewModel] 文件模擬模式已完成一次執行，已自動回復原本功能。");
                     }
                 }
-                _uiSyncContext.Send(_ =>
-                {
-                    OverallResult = overallSuccess ? "PASS" : "FAIL";
-                    OverallResultColor = overallSuccess ? Color.Green : Color.Red;
-                }, null);
 
                 // 先顯示總結果後，在彈出下一個輸入框前執行離線設備清理
                 await Task.Run(RunDeviceCleanup);
@@ -719,6 +760,16 @@ namespace ASMP.ViewModel
                 }
                 else
                 {
+                    bool shouldCaptureDialog = useDocSimMode && (isMessageWindowDll || isDocSimInteractiveDll) && _docScreenshotService != null;
+                    object? windowSnapshot = shouldCaptureDialog ? _docScreenshotService!.CaptureWindowSnapshot() : null;
+                    using var dialogCapCts = new CancellationTokenSource();
+                    Task? dialogCapTask = shouldCaptureDialog
+                        ? _docScreenshotService!.WatchAndCaptureDialogAsync(
+                            windowSnapshot,
+                            $"Step{index + 1:D2}_{task.Name}_Dialog",
+                            dialogCapCts.Token)
+                        : null;
+
                     var executionTask = Task.Run(() =>
                     {
                         if (task.FunctionTestType.Contains("MessageWindows.exe"))
@@ -740,6 +791,12 @@ namespace ASMP.ViewModel
                     });
 
                     stepPassed = await executionTask;
+
+                    if (dialogCapTask != null)
+                    {
+                        dialogCapCts.Cancel();
+                        try { await dialogCapTask; } catch { }
+                    }
 
                     if (useDocSimMode && !stepPassed && !isMessageWindowDll)
                     {
@@ -770,12 +827,28 @@ namespace ASMP.ViewModel
 
                 testResult.StepResults.Add(stepResultItem);
                 logBuilder.AppendLine(stepResultItem.Detail);
-                _uiSyncContext.Post(_ =>
+
+                if (useDocSimMode && stepPassed && _docScreenshotService != null)
                 {
-                    correspondingStepVM.Result = stepResultItem.Result;
-                    correspondingStepVM.SpendTime = stepResultItem.SpendTime.ToString("F2");
-                    correspondingStepVM.Detail = stepResultItem.Detail;    
-                }, null);
+                    _uiSyncContext.Send(_ =>
+                    {
+                        correspondingStepVM.Result = stepResultItem.Result;
+                        correspondingStepVM.SpendTime = stepResultItem.SpendTime.ToString("F2");
+                        correspondingStepVM.Detail = stepResultItem.Detail;
+                        RefreshUiRequested?.Invoke();
+                    }, null);
+                    await Task.Delay(150);
+                    _docScreenshotService.CaptureNow($"Step{index + 1:D2}_{task.Name}_PASS");
+                }
+                else
+                {
+                    _uiSyncContext.Post(_ =>
+                    {
+                        correspondingStepVM.Result = stepResultItem.Result;
+                        correspondingStepVM.SpendTime = stepResultItem.SpendTime.ToString("F2");
+                        correspondingStepVM.Detail = stepResultItem.Detail;    
+                    }, null);
+                }
 
                 if (!stepPassed)
                 {

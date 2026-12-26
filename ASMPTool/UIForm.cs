@@ -24,7 +24,7 @@ namespace ASMPTool
         {
             InitializeComponent();
             _loginInfo = loginInfo;
-            _viewModel = new UIFormViewModel(this.Handle, loginInfo);
+            _viewModel = new UIFormViewModel(this.Handle, loginInfo, new DocScreenshotService(this));
             SetupBindingsAndEvents();
         }
 
@@ -60,6 +60,7 @@ namespace ASMPTool
             _viewModel.PropertyChanged += ViewModel_PropertyChanged;
             _viewModel.LogMessageAppended += OnLogMessageAppended;
             _viewModel.ShowMttSelectionDialogRequested += OnShowMttSelectionDialogRequested;
+            _viewModel.RefreshUiRequested += OnRefreshUiRequested;
 
             _viewModel.ConfirmRetryRequested += (message) =>
             {
@@ -244,6 +245,18 @@ namespace ASMPTool
         }
 
         #region ViewModel Event Handlers
+
+        private void OnRefreshUiRequested()
+        {
+            if (this.InvokeRequired)
+            {
+                this.Invoke(OnRefreshUiRequested);
+                return;
+            }
+            dataGridView.Refresh();
+            lbResult.Refresh();
+            this.Update();
+        }
 
         private MttSettings? OnShowMttSelectionDialogRequested(List<Tuple<string, int>> headers, INIFileModel testPlan)
         {
